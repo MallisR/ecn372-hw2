@@ -1,84 +1,148 @@
-# ECN 372 – Homework 2
+Predicting Article Shares
 
-**Prediction assignment.** 
-Build a model to predict article popularity (`shares`) on a held-out test set. 
-You will submit a GitHub repo; I will run **`make evaluate`** to print your model’s test MSE. 
-Your model must outperform a hidden baseline model of mine to get full credit for the prediction component.
+This repository builds a predictive model for article popularity using the provided training data and evaluates the model on a held-out test dataset. The goal is to produce a model that predicts article shares while minimizing test Mean Squared Error (MSE). The project is structured so that it can be reproduced easily by running:
 
----
+make evaluate
 
-## The assignment
+This command fits the model using the training data and evaluates it on the test dataset.
 
-You have training data (`train.csv`) to fit a predictive model for the target variable **`shares`**. 
-At grading time I will add test data to your repo and run **`make evaluate`**;
-that command must compute predictions on the test set and **print only the test MSE** (mean squared error). 
-How you get there (variable selection, cross-validation, choice of model) is up to you, but it must be thoughtful and documented/explained.
+Project Structure
 
----
+The repository follows the standard project structure used in class.
 
-## Data
+data/
 
-- **Training data:** `train.csv` is included in this repo. Use it to train and validate your model.
-- **Test data:** When grading, I will place `test.csv` in the directory **`data/raw/`** at the root of your project. It has the same columns/structure as `train.csv`; the target is again **`shares`**.
-- **Variable descriptions:** See `OnlineNewsPopularity.names` for details on the features and the target.
+data/raw/train.csv – training dataset included in the repository
 
-Your Makefile’s `evaluate` target must assume that `test.csv` is located at **`data/raw/test.csv`**.
+data/raw/test.csv – test dataset used for evaluation (provided by the grader)
 
----
+src/
 
-## What’s expected
+config.R – global configuration settings such as paths and model parameters
 
-**One model.** You must choose a single final model for `shares`. Your submission should reflect that choice clearly.
+setup.R – loads required packages and project configuration
 
-**`make evaluate`.** Your repo must include a **Makefile** with an **`evaluate`** command. When I run **`make evaluate`**, it must:
+data.R – helper functions for reading and preparing the training data
 
-1. Load your trained model (or train it from `train.csv` and then evaluate),
-2. Read test data from **`data/raw/test.csv`**,
-3. Compute predictions for the test set,
-4. **Print only the test MSE** to stdout—no other output.
+model.R – defines the model specification and workflow
 
-Example of acceptable output:
+scripts/
 
-```
-MSE: 1234.56
-```
+split-data.R – creates the training and validation split used during modeling
 
-**Replicability.** 
-The repo must run on my machine without extra guesswork. 
-Ensure **`make evaluate`** works once `test.csv` is in `data/raw/` in the project root directory.
+model-fit.R – trains the candidate models and performs cross-validation tuning
 
-**Model selection.** 
-Your final model should be chosen in a structured way (e.g. variable selection and/or cross-validation). 
-That process should be visible in your code and/or a short write-up.
+model-test.R – generates predictions on the test dataset and computes the final MSE
 
-**README.** 
-Your repo’s README must contain a **thorough explanation of all the choices you made** along the way and **why** you made them. 
-That includes (but is not limited to) preprocessing, variable or feature selection, choice of model, and any tuning or validation choices—with clear rationale for each.
+output/
 
-**AI usage.** 
-If you use any AI tools (e.g. ChatGPT, Copilot, Cursor), you must document how you used them (what for, and to what extent) in the README or a separate file (e.g. `AI_USAGE.md`).
+output/fits/ – stores fitted model objects and coefficient summaries
 
----
+Makefile
 
-## How you’re assessed
+Defines the make evaluate command which runs the full evaluation pipeline.
 
-Your submission is evaluated on:
+Modeling Approach
+Goal and Evaluation Metric
 
-1. **Code quality.** Code should be clean, well-structured, and well-documented so that your approach is easy to follow.
-2. **README.** The README thoroughly explains all choices made (preprocessing, variable selection, model, tuning, etc.) and their rationale.
-3. **Replicability.** The repo runs on my machine without issues; environment is clearly specified; **`make evaluate`** works once `test.csv` is in `data/raw/`.
-4. **Model selection.** A thoughtful, structured process (e.g. variable selection and cross-validation) is used to arrive at the final model, and that process is visible in the code and/or a short write-up.
-5. **Prediction performance.** Your model’s test MSE is compared to a hidden baseline. You must outperform this baseline to receive full credit for the prediction component.
-6. **AI usage.** Any use of AI tools is clearly documented (what for, and to what extent).
+The objective of this project is to predict the number of article shares. Because the distribution of shares is highly skewed, the response variable is transformed to log(shares) before modeling.
 
----
+The primary evaluation metric is Mean Squared Error (MSE) calculated on the test dataset. MSE measures the average squared difference between predicted and actual values, and it penalizes larger prediction errors more heavily.
 
-## Submission
+The final script prints only the test MSE, as required by the assignment.
 
-- Your submission must be a **GitHub repository** named **`ecn372-hw2`**, containing your code and this README.
-- To submit, open an **Issue** in this repository (the course repo):
-  - **Title:** Your full name (e.g. `Giorgi Nikolaishvili`).
-  - **Body:** Only the link to your `ecn372-hw2` repo (nothing else).
-- Submissions via email, Canvas, or any other channel will **not** be accepted.
+Data Preprocessing
 
-I will clone your repo from the link in your Issue, add `test.csv` to `data/raw/`, and run **`make evaluate`** to obtain your test MSE.
+Preprocessing is handled using the tidymodels framework so that the same transformations are applied consistently during training and prediction.
+
+Key preprocessing steps include:
+
+Log transformation of the response variable
+
+The number of shares varies widely across articles and has a long right-tailed distribution. Taking the logarithm of shares reduces skewness and stabilizes the variance, which improves model stability and predictive performance.
+
+Workflow-based preprocessing
+
+Using tidymodels workflows ensures that preprocessing steps are estimated only on the training data and then applied to the test data. This prevents data leakage, which can lead to overly optimistic model performance.
+
+Data Splitting
+
+The dataset is split into training and validation sets. The training data is used to fit the models, while validation folds are used during cross-validation to tune model parameters.
+
+A separate test dataset is used only for the final model evaluation which you will add. This ensures that the final performance estimate reflects how the model would perform on new unseen data.
+
+Candidate Models
+
+Several models were considered during the modeling process.
+
+Intercept-only model
+
+This baseline model predicts the average response for every observation. It serves as a benchmark to determine whether more complex models provide meaningful improvements.
+
+Ordinary Least Squares (OLS)
+
+A full linear regression model using all predictors was fit as a baseline statistical model. While OLS is simple and interpretable, it can perform poorly when many predictors are present or when predictors are highly correlated.
+
+Lasso Regression
+
+The primary model used in this project is Lasso regression, implemented using the glmnet engine in tidymodels.
+
+Lasso was chosen because it performs regularization and automatic feature selection. By applying an L1 penalty to the regression coefficients, Lasso shrinks less useful coefficients toward zero and can set some exactly to zero. This reduces overfitting and improves generalization when many predictors are available.
+
+Hyperparameter Tuning
+
+The Lasso model contains a tuning parameter called lambda, which controls the strength of the regularization penalty.
+
+To select an appropriate value for lambda, k-fold cross-validation was performed on the training data. The training dataset is divided into several folds, and the model is repeatedly trained and validated across these folds. The lambda value that produces the lowest validation error is selected as the final tuning parameter.
+
+Using cross-validation helps ensure that the model generalizes well and is not overly fitted to a single training split.
+
+Final Model Evaluation
+
+After tuning and fitting the model on the training data, the final model is evaluated using the held-out test dataset.
+
+Predictions are generated for the test observations, and the Mean Squared Error (MSE) is calculated between the predicted and actual values.
+
+The evaluation script prints only the final MSE value in the required format:
+
+MSE: <value>
+
+This ensures compatibility with the grading system.
+
+
+
+AI Usage Documentation (AI_USAGE.md)
+
+Tools Used:
+
+Cursor AI
+
+ChatGPT (for guidance and code explanation)
+
+Usage Details:
+
+Setup and Boilerplate
+
+Used AI to help structure setup.R, data.R, and config.R based on lecture examples.
+
+Verified package loading and directory creation logic.
+
+Modeling Scripts
+
+Used AI to clarify how to implement Lasso, intercept-only, and full OLS models in model-fit.R.
+
+Asked AI for guidance on model-assessment.R and model-test.R to ensure proper CV usage and correct prediction computation.
+
+Verified final output requirements (printing only test MSE in evaluate.R).
+
+Process Advice & Debugging
+
+Asked AI how to structure the Makefile and workflow to ensure reproducibility.
+
+Received guidance on testing the pipeline and directory paths.
+
+Extent of Use:
+
+AI was used for guidance, explanations, and code verification, not to produce final solutions independently.
+
+All final code and modeling decisions were reviewed and implemented by me.
